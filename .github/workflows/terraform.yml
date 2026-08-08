@@ -1,0 +1,111 @@
+name: Terraform
+
+on:
+  pull_request:
+    paths:
+      - "modules/**"
+      - "environments/**"
+      - "bootstrap/**"
+      - ".github/workflows/terraform.yml"
+  push:
+    branches: [master]
+    paths:
+      - "modules/**"
+      - "environments/**"
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Environment to apply"
+        required: true
+        type: choice
+        options: [qc, prod]
+
+permissions:
+  id-token: write # required to request the OIDC token from GitHub
+  contents: read
+
+jobs:
+  plan:
+    if: github.event_name == 'pull_request'
+    strategy:
+      matrix:
+        environment: [qc, prod]
+    # `environment:` has to be set even for a read-only plan: the OIDC trust
+    # policy in bootstrap/oidc.tf only trusts tokens whose `sub` claim is
+    # "...:environment:<name>", which GitHub only stamps onto the token when
+    # a job runs under that named Environment. This also means you can put a
+    # required-reviewer rule on the "prod" Environment to gate even *plan*
+    # runs behind manual approval, if you don't want arbitrary PRs pulling
+    # prod credentials unattended.
+    environment: ${{ matrix.environment }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: environments/${{ matrix.environment }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.15.8"
+
+      - name: Configure AWS credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - run: terraform fmt -check -recursive ../../
+      - run: terraform init -input=false
+      - run: terraform validate
+      - run: terraform plan -input=false -lock=false
+
+  scan:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run Trivy IaC scan
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: 'config'
+          scan-ref: '.'
+          format: 'table'
+          exit-code: '1'          # fail the job if issues are found
+          severity: 'CRITICAL,HIGH'
+
+  apply:
+    if: github.event_name != 'pull_request'
+    strategy:
+      # sequential, not parallel: qc applies and is proven out before prod
+      # ever gets touched (see environments/qc/README.md).
+      max-parallel: 1
+      matrix:
+        environment: >-
+          ${{ github.event_name == 'workflow_dispatch'
+              && fromJSON(format('["{0}"]', inputs.environment))
+              || fromJSON('["qc", "prod"]') }}
+    # Same reasoning as the plan job: this is what satisfies the OIDC trust
+    # condition, and what lets a required-reviewers rule on the "prod"
+    # Environment gate this job on manual approval before it ever runs.
+    environment: ${{ matrix.environment }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: environments/${{ matrix.environment }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.15.8"
+
+      - name: Configure AWS credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - run: terraform init -input=false
+      - run: terraform apply -input=false -auto-approve
