@@ -118,7 +118,7 @@ module "masters" {
     {
       description = "CNI pod network (VXLAN/BGP/etc - exact ports depend on the CNI plugin you pick)"
       from_port   = 0
-      to_port     = 65535
+      to_port     = 0
       protocol    = "-1"
       cidr_blocks = [var.vpc_cidr]
     }
@@ -162,7 +162,7 @@ module "workers" {
     {
       description = "CNI pod network (VXLAN/BGP/etc - exact ports depend on the CNI plugin you pick)"
       from_port   = 0
-      to_port     = 65535
+      to_port     = 0
       protocol    = "-1"
       cidr_blocks = [var.vpc_cidr]
     }
