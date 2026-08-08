@@ -31,7 +31,7 @@ resource "aws_subnet" "public" {
   })
 }
 
-# --- private subnets: one per AZ, hold masters/workers/RDS ---
+# --- private subnets: one per AZ, hold masters/workers ---
 
 resource "aws_subnet" "private" {
   count             = length(var.azs)

@@ -18,10 +18,3 @@ worker_instance_type  = "t3.small"
 
 master_count = 3
 worker_count = 3
-
-db_name     = "dp_qc"
-db_username = "admin"
-# db_password is intentionally NOT set here — pass it via
-# TF_VAR_db_password or a gitignored secrets.tfvars / *.auto.tfvars file.
-db_instance_class = "db.t3.micro"
-db_engine_version = "8.0"

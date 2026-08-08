@@ -9,7 +9,7 @@ it together.
 - `aws_vpc` — the network itself.
 - `aws_internet_gateway` — lets public subnets reach/be reached from the internet.
 - `aws_subnet` × 2 (public) — bastion, LB, and the NAT Gateway live here.
-- `aws_subnet` × 2 (private) — masters, workers, and RDS live here; no direct
+- `aws_subnet` × 2 (private) — masters and workers live here; no direct
   route to the internet.
 - `aws_eip` + `aws_nat_gateway` — lets private-subnet instances make *outbound*
   internet calls (e.g. `apt update`, pulling container images) without being
@@ -19,7 +19,7 @@ it together.
 
 ## Study questions
 
-**Q: Why do masters/workers/RDS live in private subnets instead of just using
+**Q: Why do masters/workers live in private subnets instead of just using
 security groups to block inbound traffic on public subnets?**
 A: A public subnet's route table sends `0.0.0.0/0` to the Internet Gateway,
 which is enough for an instance with a public IP to be reachable directly —

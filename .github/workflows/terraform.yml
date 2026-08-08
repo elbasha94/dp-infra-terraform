@@ -30,13 +30,16 @@ jobs:
     strategy:
       matrix:
         environment: [qc, prod]
-    # `environment:` has to be set even for a read-only plan: the OIDC trust
-    # policy in bootstrap/oidc.tf only trusts tokens whose `sub` claim is
-    # "...:environment:<name>", which GitHub only stamps onto the token when
-    # a job runs under that named Environment. This also means you can put a
-    # required-reviewer rule on the "prod" Environment to gate even *plan*
-    # runs behind manual approval, if you don't want arbitrary PRs pulling
-    # prod credentials unattended.
+    # `environment:` is what makes this job pick up the per-Environment
+    # `AWS_DEPLOY_ROLE_ARN` variable set in GitHub (Settings > Environments >
+    # qc/prod) — Environment-scoped vars are invisible to a job that doesn't
+    # declare which Environment it's running under. It's also what lets you
+    # put a required-reviewers rule on the "prod" Environment to gate even
+    # *plan* runs behind manual approval, if you don't want arbitrary PRs
+    # pulling prod credentials unattended. (The IAM role currently in use —
+    # see bootstrap/README.md — is a single shared role whose trust policy
+    # isn't scoped per Environment, so this doesn't gate *authentication*
+    # today, only variable visibility and optional reviewer approval.)
     environment: ${{ matrix.environment }}
     runs-on: ubuntu-latest
     defaults:
@@ -86,9 +89,7 @@ jobs:
           ${{ github.event_name == 'workflow_dispatch'
               && fromJSON(format('["{0}"]', inputs.environment))
               || fromJSON('["qc", "prod"]') }}
-    # Same reasoning as the plan job: this is what satisfies the OIDC trust
-    # condition, and what lets a required-reviewers rule on the "prod"
-    # Environment gate this job on manual approval before it ever runs.
+    # Same reasoning as the plan job above.
     environment: ${{ matrix.environment }}
     runs-on: ubuntu-latest
     defaults:

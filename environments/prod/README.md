@@ -1,8 +1,8 @@
 # environments/prod
 
-Wires `modules/vpc`, `modules/iam`, `modules/ec2` (×4: bastion, lb, masters,
-workers) and `modules/rds` together for the `prod` environment. See the
-top-level [README](../../README.md) for the overall architecture.
+Wires `modules/vpc`, `modules/iam`, and `modules/ec2` (×4: bastion, lb,
+masters, workers) together for the `prod` environment. See the top-level
+[README](../../README.md) for the overall architecture.
 
 ## Before you run this
 
@@ -13,8 +13,6 @@ top-level [README](../../README.md) for the overall architecture.
 3. Set `allowed_ssh_cidr` in `terraform.tfvars` to your own IP (`/32`), not
    `0.0.0.0/0` — the checked-in default is deliberately open so `plan` works
    out of the box, but you should not `apply` it that way.
-4. Provide the DB password without committing it:
-   `export TF_VAR_db_password='...'` before running `plan`/`apply`.
 
 ## Run it
 
@@ -31,9 +29,11 @@ terraform apply
 aren't?**
 A: Everything in it (CIDRs, instance types, counts) is configuration, not a
 secret — committing it is what makes the environment reproducible and
-reviewable in a PR. The one genuinely sensitive value, `db_password`, is
-deliberately *not* in this file — it's supplied out-of-band (env var or a
-gitignored file) specifically so it never ends up in git history.
+reviewable in a PR. If a genuinely sensitive value were ever added to this
+environment (a database password, an API key), the pattern to follow is
+keeping it out of this file entirely and supplying it out-of-band (an env
+var or a gitignored `*.auto.tfvars` file) so it never ends up in git
+history — see `.gitignore` at the repo root for what's already excluded.
 
 **Q: Why does `backend.tf` hardcode the bucket name and region instead of
 reading them from a variable?**

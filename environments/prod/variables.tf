@@ -54,28 +54,3 @@ variable "worker_count" {
   type    = number
   default = 3
 }
-
-variable "db_name" {
-  type = string
-}
-
-variable "db_username" {
-  type    = string
-  default = "admin"
-}
-
-variable "db_password" {
-  description = "Set via TF_VAR_db_password env var or a gitignored *.auto.tfvars file — never commit it."
-  type        = string
-  sensitive   = true
-}
-
-variable "db_instance_class" {
-  type    = string
-  default = "db.t3.micro"
-}
-
-variable "db_engine_version" {
-  type    = string
-  default = "8.0"
-}

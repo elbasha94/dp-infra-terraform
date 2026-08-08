@@ -40,7 +40,7 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "state" {
   }
 }
 
-# State files contain secrets in plaintext (e.g. the RDS password) --
+# State files can contain sensitive resource attributes in plaintext --
 # this bucket must never be reachable from outside the AWS account.
 resource "aws_s3_bucket_public_access_block" "state" {
   bucket                  = aws_s3_bucket.state.id

@@ -1,10 +1,10 @@
 # dp-infra-terraform
 
 AWS infrastructure for a self-managed kubeadm Kubernetes cluster: one VPC per
-environment, 3 control-plane nodes, 3 worker nodes, a bastion host, an EC2
-instance running Traefik as the public load balancer, and a MySQL RDS
-instance. Two environments (`prod`, `qc`) share the same module code and
-differ only in sizing/CIDR via `terraform.tfvars`.
+environment, 3 control-plane nodes, 3 worker nodes, a bastion host, and an
+EC2 instance running Traefik as the public load balancer. Two environments
+(`prod`, `qc`) share the same module code and differ only in sizing/CIDR via
+`terraform.tfvars`.
 
 **Scope**: this repo provisions AWS resources only. Installing/joining
 Kubernetes itself (`kubeadm init`, `kubeadm join`, CNI setup) is a separate
@@ -38,14 +38,12 @@ job for `dp-infra-ansible`, not something Terraform does.
    │  AZ-a             │                          │  AZ-b          │
    │  master-1  master-3   worker-1  worker-3     │                │
    │  master-2             worker-2                                │
-   │                                                                │
-   │  RDS MySQL (db_subnet_group spans both AZs)                   │
    └─────────────────────────────────────────────────────────────┘
 ```
 
 - Only the bastion and the Traefik `lb` instance have public IPs.
-- Masters, workers, and RDS live in private subnets — reachable only from
-  inside the VPC, with outbound internet via a single NAT Gateway.
+- Masters and workers live in private subnets — reachable only from inside
+  the VPC, with outbound internet via a single NAT Gateway.
 - DNS for your domain should point at the `lb` instance's public IP (see
   `terraform output lb_public_ip` after apply) — Traefik there is what
   routes `Host()` rules to whatever's actually serving traffic behind it.
@@ -58,7 +56,6 @@ modules/
   vpc/               # VPC, subnets, NAT gateway, route tables
   iam/                # shared EC2 instance role/profile (SSM access)
   ec2/                # generic instance-group module (SG + N instances)
-  rds/                # MySQL RDS instance
 environments/
   prod/               # 3× t3.medium masters/workers, t3.small LB
   qc/                 # 3× t3.small masters/workers, t3.micro LB
@@ -84,12 +81,13 @@ wrong. See [environments/qc/README.md](environments/qc/README.md) for why.
 `.github/workflows/terraform.yml` runs `terraform plan` on pull requests and
 `terraform apply` on push to `master` (or manually via workflow_dispatch),
 authenticating to AWS via GitHub OIDC federation — no AWS access key is ever
-stored as a GitHub secret. `bootstrap/oidc.tf` creates the OIDC provider and
-one IAM role per environment. See
-[bootstrap/README.md](bootstrap/README.md) for the one-time AWS + GitHub
-setup steps (GitHub Environments, required reviewers on `prod`, wiring the
-role ARNs and DB password as Environment variables/secrets) and the study
-Q&A on how the trust policy is scoped.
+stored as a GitHub secret. The OIDC provider and IAM role it assumes are
+managed by hand in AWS (not by this repo's Terraform) — see
+[bootstrap/README.md](bootstrap/README.md) for the current role, the
+one-time GitHub setup steps (Environments, required reviewers on `prod`,
+wiring the role ARN as an Environment variable), and a study Q&A on the
+tradeoffs of that setup versus a least-privilege, per-environment role
+design.
 
 ## Study questions (repo-wide concepts)
 
@@ -115,8 +113,9 @@ force you to `cd` into the one you mean, and each has its own explicit
 **Q: What's actually inside the state file, and why does it matter that
 it's remote (S3) instead of a local file?**
 A: State is Terraform's record of every resource it's created and their
-current attributes (IDs, IPs, even the RDS password in plaintext) — it's
-what `plan` diffs your `.tf` code against to figure out what changed. Local
+current attributes (IDs, IPs, and any other resource attributes, in
+plaintext) — it's what `plan` diffs your `.tf` code against to figure out
+what changed. Local
 state only exists on one machine, so a second person (or your CI pipeline)
 running `apply` has no idea what the first person already created and will
 try to create duplicates or fight over changes. Remote state in S3, with
